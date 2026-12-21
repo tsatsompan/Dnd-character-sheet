@@ -1672,7 +1672,12 @@ function slimChar(c,hist){const b=blank(),o={};for(const k in c){if(['id','updat
 async function packChar(c){const s=new Blob([JSON.stringify(c)]).stream().pipeThrough(new CompressionStream('deflate-raw'));const b=new Uint8Array(await new Response(s).arrayBuffer());let t='';for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 async function unpackChar(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const bin=atob(t);const b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);const s=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return JSON.parse(await new Response(s).text())}
 function shareClear(){try{history.replaceState(null,'',location.pathname+location.search)}catch{location.hash=''}}
-async function shareCheck(){const m=/[#&]c=([A-Za-z0-9_-]+)/.exec(location.hash||'');if(!m)return;let c;
+async function nameCheck(){const n=(new URLSearchParams(location.search).get('s')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'');if(!n)return false;let c;
+ try{const r=await fetch('chars/'+n+'.json',{cache:'no-store'});if(!r.ok)throw 0;c=norm(await r.json())}catch{sheet('Shared character',`<p class="hint">There's no character called “${E(n)}” here yet.</p>`);return true}
+ const have=Object.values(chars).find(x=>x.sharedFrom===n&&!x.deleted);const ru=c.updated||0;
+ if(have&&(have.sharedAt||0)>=ru){open(have.id);return true}
+ c.id=have?have.id:uidn();c.sharedFrom=n;c.sharedAt=ru;c.updated=Date.now();delete c.deleted;chars[c.id]=c;open(c.id);touch();return true}
+async function shareCheck(){if(await nameCheck())return;const m=/[#&]c=([A-Za-z0-9_-]+)/.exec(location.hash||'');if(!m)return;let c;
  try{c=norm(await unpackChar(m[1]))}catch{shareClear();sheet('Shared character','<p class="hint">This link is broken or cut off. Ask for the link again.</p>');return}
  sheet('Shared character',`<p>Add <b>${E(c.name||'Unnamed')}</b>${c.classes?.[0]?.name?' · '+E(c.classes[0].name)+' '+(c.classes[0].lvl||''):''} to your characters?</p><p class="hint">It's your own copy. Changes you make won't reach the person who shared it.</p><div class="row"><button class="btn" id="shadd">Add</button><button class="btn alt" id="shno">Not now</button></div>`);
  $('#shno').onclick=()=>{shareClear();dlg.close()};
